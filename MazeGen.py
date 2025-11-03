@@ -44,7 +44,7 @@ def maze_creation(rows = 20, cols = 20):
         maze[rows - 2][mid_col] = 1
     return maze
 
-def display_maze(array):
+def display_maze(array, solution_path=None, visited=None, current=None):
     rows = len(array)
     cols = len(array[0])
     cell_size = screen.get_width() // cols
@@ -59,21 +59,77 @@ def display_maze(array):
             elif array[r][c] == 3:
                 color = (255, 0, 0)  # End (red)
             pygame.draw.rect(screen, color, (c * cell_size, r * cell_size, cell_size, cell_size))
+    # Draw visited cells
+    if visited:
+        for (r, c) in visited:
+            pygame.draw.rect(screen, (200, 200, 0), (c * cell_size + cell_size//4, r * cell_size + cell_size//4, cell_size//2, cell_size//2))
+    # Draw solution path if provided
+    if solution_path:
+        for (r, c) in solution_path:
+            pygame.draw.rect(screen, (0, 0, 255), (c * cell_size + cell_size//4, r * cell_size + cell_size//4, cell_size//2, cell_size//2))
+    # Draw current cell
+    if current:
+        r, c = current
+        pygame.draw.rect(screen, (255, 0, 255), (c * cell_size + cell_size//4, r * cell_size + cell_size//4, cell_size//2, cell_size//2))
     # Draw outline
     pygame.draw.rect(screen, (0, 0, 0), screen.get_rect(), 2)
     pygame.display.flip()
 
 
+# Animated DFS maze solver 
+def solve_maze_dfs_animated(maze):
+    rows, cols = len(maze), len(maze[0])
+    # Find start and end
+    for c in range(cols):
+        if maze[0][c] == 2:
+            start = (0, c)
+            break
+    for c in range(cols):
+        if maze[rows-1][c] == 3:
+            end = (rows-1, c)
+            break
+    stack = [(start, [start])]
+    visited = set()
+    current = None
+    while stack:
+        (r, c), path = stack.pop()
+        current = (r, c)
+        if (r, c) == end:
+            yield path, visited, current, True
+            return
+        visited.add((r, c))
+        yield path, visited, current, False
+        for dr, dc in [(-1,0),(1,0),(0,-1),(0,1)]:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < rows and 0 <= nc < cols and maze[nr][nc] in (1,2,3) and (nr, nc) not in visited:
+                stack.append(((nr, nc), path + [(nr, nc)]))
+    yield None, visited, current, True
+
+
 # Generate the maze once
 maze = maze_creation(21, 21)  # Use odd numbers for better maze
+
+# Animate the DFS solver
+solver = solve_maze_dfs_animated(maze)
+solution = None
+visited = set()
+current = None
+solved = False
 
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
 
+    if not solved:
+        try:
+            solution, visited, current, solved = next(solver)
+            pygame.time.delay(500)  # Add a delay in milliseconds
+        except StopIteration:
+            solved = True
+
     screen.fill((255, 255, 255))
-    display_maze(maze)
+    display_maze(maze, solution if solved else None, visited, current)
     clock.tick(60)
 
 pygame.quit()
